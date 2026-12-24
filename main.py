@@ -42,7 +42,7 @@ yellow_active = False
 # --------------------
 screen = turtle.Screen()
 screen.setup(800, 600)
-screen.title("Game - Player vs Pro AI with Sparks (Instant Reset)")
+screen.title("Game - Player vs Pro AI with Sparks (Continuous Reset)")
 screen.tracer(0)
 
 # --------------------
@@ -110,7 +110,14 @@ def update_particles(dt):
 small_balls = []
 
 for i in range(3):
-    ball = create_ball("circle", "blue", random.randint(sballminx, sballmaxx), random.randint(sballminy, sballmaxy), sballsize, sballsize)
+    ball = create_ball(
+        "circle",
+        "blue",
+        random.randint(sballminx, sballmaxx),
+        random.randint(sballminy, sballmaxy),
+        sballsize,
+        sballsize,
+    )
     small_balls.append(ball)
 
 ball = create_ball("circle", "blue", 0, 0, lballsize, lballsize)
@@ -239,13 +246,12 @@ def move_yellow_ball(b, speed, dt, lp, rp):
 
     return False
 
-def endpage(b, speed, dt, lp, rp):
-    if b.xcor() > 400 and not collision_with_paddleR(b, rp):
-        return True
-    if b.xcor() < -400 and not collision_with_paddleL(b, lp):
+def reset_if_out_of_bounds(b):
+    if b.xcor() > 400 or b.xcor() < -400:
+        reset_ball(b)
         return True
     return False
-        
+
 def scene2(r_score, l_score):
     if r_score > 2 or l_score > 2:
         return True
@@ -260,31 +266,31 @@ def predict_landing_y(b, target_x):
     rad = math.radians(heading)
     sim_dx = math.cos(rad)
     sim_dy = math.sin(rad)
-    
+
     if sim_dx <= 0:
         return sim_y
-        
+
     for _ in range(300):
         if sim_x >= target_x:
             break
         sim_x += sim_dx * 10
         sim_y += sim_dy * 10
-        
+
         if sim_y > 280:
             sim_y = 280 - (sim_y - 280)
             sim_dy = -sim_dy
         elif sim_y < -280:
             sim_y = -280 + (-280 - sim_y)
             sim_dy = -sim_dy
-            
+
     return sim_y
 
 def ai_move(paddle, balls, speed, dt):
     paddle_y = paddle.ycor()
-    
+
     target_ball = None
     max_dx = -9999
-    
+
     for b in balls:
         if b.isvisible():
             rad = math.radians(b.heading())
@@ -293,7 +299,7 @@ def ai_move(paddle, balls, speed, dt):
                 if dx > max_dx:
                     max_dx = dx
                     target_ball = b
-                    
+
     if not target_ball:
         target_ball = balls[0]
 
@@ -333,10 +339,11 @@ def game_loop():
     if yellow_active:
         all_active_balls.append(yellow_ball)
     all_active_balls.extend(small_balls)
-    
+
     ai_move(rightpaddle, all_active_balls, paddle_speed, dt)
 
     move_ball(ball, move_speed, dt, leftpaddle, rightpaddle)
+    reset_if_out_of_bounds(ball)
 
     if scene2(Rscore, Lscore):
         if not yellow_spawned:
@@ -345,11 +352,10 @@ def game_loop():
 
         for i in range(1):
             move_ball(small_balls[i], move_speed, dt, leftpaddle, rightpaddle)
-            if endpage(small_balls[i], move_speed, dt, leftpaddle, rightpaddle):
-                gameEnd = True
+            reset_if_out_of_bounds(small_balls[i])
 
-        if move_ball(gameoverball, move_speed, dt, leftpaddle, rightpaddle):
-            gameEnd = True
+        move_ball(gameoverball, move_speed, dt, leftpaddle, rightpaddle)
+        reset_if_out_of_bounds(gameoverball)
 
         if yellow_active:
             move_yellow_ball(yellow_ball, move_speed, dt, leftpaddle, rightpaddle)
@@ -357,16 +363,8 @@ def game_loop():
                 yellow_ball.hideturtle()
                 yellow_active = False
 
-    if endpage(ball, move_speed, dt, leftpaddle, rightpaddle):
-        gameEnd = True
-
-    if gameEnd:
-        endingtext.write("gameover", align="center", font=("Arial", 50, "bold"))
-
     screen.update()
-
-    if not gameEnd:
-        screen.ontimer(game_loop, 16)
+    screen.ontimer(game_loop, 16)
 
 # --------------------
 # Run the game
